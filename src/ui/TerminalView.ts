@@ -1,6 +1,6 @@
 import { ItemView, Menu, Notice, Platform, WorkspaceLeaf, requireApiVersion, setIcon, setTooltip } from 'obsidian';
-import { Terminal, IDisposable } from 'xterm';
-import { FitAddon } from 'xterm-addon-fit';
+import { Terminal, IDisposable } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
 import { PtyService } from '../services/PtyService';
 import { AgentTerminalSettings, CwdMode, QuickCommand } from '../core/settings';
 import { sendQuickCommand, QuickCommandResult, groupByProgram, isDangerousCommand, resolveDefaultQuickCommand } from '../core/QuickCommands';
@@ -10,7 +10,8 @@ import { RuntimeResolver, NO_RUNTIME_MESSAGE } from '../services/RuntimeResolver
 import { NativeInstaller } from '../services/NativeInstaller';
 import { detectObsidianCli, currentCliHost, prependPath, MIN_CLI_VERSION } from '../services/ObsidianCli';
 import { ConfirmModal } from './ConfirmModal';
-import { attachClipboardShortcuts, attachCopyOnSelect } from './ClipboardShortcuts';
+import { createClipboardKeyHandler, attachCopyOnSelect } from './ClipboardShortcuts';
+import { attachImeTextareaReset, leaveComposingKeysToIme } from './ImeGuard';
 import { terminalThemeFrom } from './terminalTheme';
 
 export const TERMINAL_VIEW_TYPE = 'agent-terminal-view';
@@ -131,9 +132,11 @@ export class TerminalView extends ItemView {
         const refreshTheme = () => this.refreshTheme(terminalContainer);
         this.registerEvent(this.app.workspace.on('css-change', refreshTheme));
 
-        // 鍵盤複製/貼上 (各平台快捷鍵見 ClipboardShortcuts)
+        // 鍵盤複製/貼上 (各平台快捷鍵見 ClipboardShortcuts)；輸入法組字中的按鍵一律交給輸入法 (見 ImeGuard)
         const platform = Platform.isMacOS ? 'mac' : Platform.isWin ? 'windows' : 'linux';
-        attachClipboardShortcuts(this.terminal, platform, navigator.clipboard);
+        this.terminal.attachCustomKeyEventHandler(
+            leaveComposingKeysToIme(createClipboardKeyHandler(this.terminal, platform, navigator.clipboard))
+        );
         // 選取即複製 (設定可關閉)；監聽器隨 terminal.dispose() 一起移除
         attachCopyOnSelect(this.terminal, navigator.clipboard, () => this.settings.copyOnSelect);
 
@@ -141,6 +144,12 @@ export class TerminalView extends ItemView {
         this.terminal.loadAddon(this.fitAddon);
         
         this.terminal.open(terminalContainer);
+        // 上字後清空 xterm 的隱藏 textarea，避免中文輸入法把整句話重複送出 (見 ImeGuard)。
+        // 必須在 open() 之後：監聽器要排在 xterm 自己的之後；隨 view 關閉移除
+        if (this.terminal.textarea) {
+            const imeReset = attachImeTextareaReset(this.terminal.textarea);
+            this.register(() => imeReset.dispose());
+        }
         
         // Debounced ResizeObserver for efficient resize handling
         this.resizeObserver = new ResizeObserver(() => {

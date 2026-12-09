@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import { getClipboardAction, attachClipboardShortcuts, attachCopyOnSelect, ShortcutPlatform } from '../src/ui/ClipboardShortcuts';
+import { getClipboardAction, createClipboardKeyHandler, attachCopyOnSelect, ShortcutPlatform } from '../src/ui/ClipboardShortcuts';
 import { DEFAULT_SETTINGS, mergeSettings } from '../src/core/settings';
 
 type Keys = { ctrl?: boolean; shift?: boolean; alt?: boolean; meta?: boolean; type?: string };
@@ -68,11 +68,9 @@ describe('getClipboardAction', () => {
     });
 });
 
-describe('attachClipboardShortcuts', () => {
+describe('createClipboardKeyHandler', () => {
     function setup(platform: ShortcutPlatform, selection = '') {
-        let handler!: (e: KeyboardEvent) => boolean;
         const terminal = {
-            attachCustomKeyEventHandler: vi.fn((h: (e: KeyboardEvent) => boolean) => { handler = h; }),
             hasSelection: vi.fn(() => selection !== ''),
             getSelection: vi.fn(() => selection),
             clearSelection: vi.fn(),
@@ -82,7 +80,7 @@ describe('attachClipboardShortcuts', () => {
             readText: vi.fn(async () => 'from clipboard'),
             writeText: vi.fn(async (_text: string) => {})
         };
-        attachClipboardShortcuts(terminal, platform, clipboard);
+        const handler = createClipboardKeyHandler(terminal, platform, clipboard);
         const press = (e: ReturnType<typeof key>) => handler(e as unknown as KeyboardEvent);
         return { terminal, clipboard, press };
     }

@@ -1,4 +1,4 @@
-import type { ITheme } from 'xterm';
+import type { ITheme } from '@xterm/xterm';
 
 /** 終端機容器的計算後樣式 (getComputedStyle 的子集，方便測試) */
 export interface ContainerColors {

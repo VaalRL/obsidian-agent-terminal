@@ -1,4 +1,4 @@
-import type { IDisposable, Terminal } from 'xterm';
+import type { IDisposable, Terminal } from '@xterm/xterm';
 
 export type ShortcutPlatform = 'mac' | 'windows' | 'linux';
 
@@ -11,7 +11,7 @@ export type ClipboardAction = 'copy' | 'copy-and-clear' | 'paste';
 
 type KeyLike = Pick<KeyboardEvent, 'type' | 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>;
 
-type ShortcutTerminal = Pick<Terminal, 'attachCustomKeyEventHandler' | 'hasSelection' | 'getSelection' | 'clearSelection' | 'paste'>;
+type ShortcutTerminal = Pick<Terminal, 'hasSelection' | 'getSelection' | 'clearSelection' | 'paste'>;
 
 interface ClipboardLike {
     readText(): Promise<string>;
@@ -50,12 +50,13 @@ export function getClipboardAction(event: KeyLike, platform: ShortcutPlatform, h
 }
 
 /**
- * 為 xterm 加上複製/貼上快捷鍵。
+ * 建立 xterm 的 custom key handler，處理複製/貼上快捷鍵 (回傳 false 表示已處理、xterm 不再處理該鍵)。
+ * xterm 只能掛一個 custom key handler，所以由呼叫端與其他規則 (例如 ImeGuard) 組合後再交給 attachCustomKeyEventHandler。
  * 會在 keydown 呼叫 preventDefault 阻止瀏覽器原生的複製/貼上，確保只貼上一次
  * (原本 Ctrl+Shift+V 會同時觸發手動貼上與 Chromium 的原生貼上，造成重複貼上)。
  */
-export function attachClipboardShortcuts(terminal: ShortcutTerminal, platform: ShortcutPlatform, clipboard: ClipboardLike): void {
-    terminal.attachCustomKeyEventHandler((event) => {
+export function createClipboardKeyHandler(terminal: ShortcutTerminal, platform: ShortcutPlatform, clipboard: ClipboardLike): (event: KeyboardEvent) => boolean {
+    return (event) => {
         const action = getClipboardAction(event, platform, terminal.hasSelection());
         if (!action) return true;
 
@@ -72,7 +73,7 @@ export function attachClipboardShortcuts(terminal: ShortcutTerminal, platform: S
             }
         }
         return false;
-    });
+    };
 }
 
 type CopyOnSelectTerminal = Pick<Terminal, 'onSelectionChange' | 'hasSelection' | 'getSelection'>;
