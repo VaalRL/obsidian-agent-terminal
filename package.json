@@ -1,6 +1,6 @@
 {
   "name": "obsidian-agent-terminal",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Run AI coding agents (Claude Code, Codex, opencode, Antigravity CLI) in a terminal inside Obsidian.",
   "main": "main.js",
   "scripts": {
