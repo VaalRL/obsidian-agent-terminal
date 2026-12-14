@@ -243,7 +243,7 @@ export class AgentTerminalSettingTab extends PluginSettingTab {
                 },
                 {
                     name: 'Copy on select',
-                    desc: 'Copy text to the clipboard as soon as you select it with the mouse. '
+                    desc: 'Copy text to the clipboard as soon as you select it with the mouse, then clear the selection. '
                         + 'Programs that capture the mouse, such as Claude Code, handle selection themselves.',
                     control: { type: 'toggle', key: 'copyOnSelect' }
                 }

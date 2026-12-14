@@ -154,7 +154,7 @@ The plugin settings show whether the CLI is available (*Obsidian CLI for AI agen
 
   **Add to terminal prompt**: *Add current note to terminal prompt* and *Add selection to terminal prompt* (command palette, or right-click a note or a selection) put `@path/to/note.md` into the agent's prompt, with the selected lines and their text for a selection, without sending it, so you can type your question next. The path is relative to the terminal's folder. A multi-line selection is only added while the program in the terminal accepts multi-line pastes (agents, bash and zsh do), so a shell such as Command Prompt never runs it line by line.
 
-  **Copy on select** (on by default, *Settings → Copy on select*): selecting text with the mouse (drag, double-click a word, triple-click a line) copies it right away, for example in Antigravity CLI or the shell. Programs that capture the mouse, such as Claude Code, handle selection and copying themselves.
+  **Copy on select** (on by default, *Settings → Copy on select*): selecting text with the mouse (drag, double-click a word, triple-click a line) copies it right away, shows a short "Copied to clipboard" notice and clears the selection, for example in Antigravity CLI or the shell. If the copy fails, the selection is kept so you can copy it with the keyboard. Programs that capture the mouse, such as Claude Code, handle selection and copying themselves.
 
 ## Privacy and network use
 
