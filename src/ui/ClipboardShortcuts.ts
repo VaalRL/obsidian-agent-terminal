@@ -76,23 +76,34 @@ export function createClipboardKeyHandler(terminal: ShortcutTerminal, platform: 
     };
 }
 
-type CopyOnSelectTerminal = Pick<Terminal, 'onSelectionChange' | 'hasSelection' | 'getSelection'>;
+type CopyOnSelectTerminal = Pick<Terminal, 'onSelectionChange' | 'hasSelection' | 'getSelection' | 'clearSelection'>;
 
 /**
- * 選取即複製：用滑鼠選取文字 (拖曳、雙擊選字、三擊選行) 後自動複製到剪貼簿；選取保留，可再按 Ctrl+C / Cmd+C。
+ * 選取即複製：用滑鼠選取文字 (拖曳、雙擊選字、三擊選行) 後自動複製到剪貼簿，複製成功後提示並取消反白。
  * - xterm 的 onSelectionChange 只在選取「完成且有變化」時觸發 (放開滑鼠時，拖曳過程中不會)，
  *   所以每次選取只寫入剪貼簿一次，之後在 Obsidian 其他地方點擊也不會用舊選取覆蓋剪貼簿
+ * - 取消反白會再觸發 onSelectionChange，但此時沒有選取，不會重複複製
+ * - 寫入完成前若已選了別的文字，只取消原本那段的反白，不動新的選取
+ * - 寫入失敗時保留反白，可改用 Ctrl+Shift+C / Cmd+C 複製
  * - 接管滑鼠的程式 (例如 Claude Code) 自己處理選取，xterm 沒有產生選取時這裡什麼都不做，因此不必依 agent 區分
  * - 設定在每次選取時才讀取，切換設定立即生效
  */
 export function attachCopyOnSelect(
     terminal: CopyOnSelectTerminal,
     clipboard: Pick<ClipboardLike, 'writeText'>,
-    isEnabled: () => boolean
+    isEnabled: () => boolean,
+    notify: (message: string) => void
 ): IDisposable {
     return terminal.onSelectionChange(() => {
         if (!isEnabled() || !terminal.hasSelection()) return;
         const selection = terminal.getSelection();
-        if (selection) void clipboard.writeText(selection).catch(() => { /* 剪貼簿權限被拒 */ });
+        if (!selection) return;
+        clipboard.writeText(selection).then(
+            () => {
+                if (terminal.getSelection() === selection) terminal.clearSelection();
+                notify('Copied to clipboard');
+            },
+            () => notify('Could not copy to the clipboard.')
+        );
     });
 }

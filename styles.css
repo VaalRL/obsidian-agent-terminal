@@ -381,6 +381,12 @@
     box-sizing: border-box;
 }
 
+/* xterm 6 不再把 .xterm-viewport 的背景設成主題色 (改設在包住文字的捲動元素上)，上方 xterm 樣式把它寫死成 #000，
+ * 內距與 fit 剩下的空間會露出黑邊；改成透明，透出與終端機主題相同的容器背景 (主題色取自這個容器，見 terminalTheme) */
+.agent-terminal-content .xterm .xterm-viewport {
+    background-color: transparent;
+}
+
 
 /* 預設 quick command 旁的 ▾：打開完整選單 */
 .agent-terminal-btn-chevron {

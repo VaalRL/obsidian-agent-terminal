@@ -143,14 +143,19 @@ describe('attachCopyOnSelect', () => {
         const terminal = {
             onSelectionChange: vi.fn((listener: () => void) => { onSelectionChange = listener; return subscription; }),
             hasSelection: vi.fn(() => selection !== ''),
-            getSelection: vi.fn(() => selection)
+            getSelection: vi.fn(() => selection),
+            // 與 xterm 相同：清除選取也會觸發 onSelectionChange
+            clearSelection: vi.fn(() => { selection = ''; onSelectionChange(); })
         };
         const clipboard = { writeText: vi.fn(async (_text: string) => {}) };
+        const notify = vi.fn((_message: string) => {});
         const options = { enabled };
-        const disposable = attachCopyOnSelect(terminal, clipboard, () => options.enabled);
+        const disposable = attachCopyOnSelect(terminal, clipboard, () => options.enabled, notify);
         const select = (text: string) => { selection = text; onSelectionChange(); };
-        return { clipboard, options, select, disposable, subscription };
+        const current = () => selection;
+        return { terminal, clipboard, notify, options, select, current, disposable, subscription };
     }
+    const flush = () => new Promise(r => setTimeout(r, 0));
 
     it('copies the selection once it is made', () => {
         const { clipboard, select } = setup();
@@ -181,12 +186,52 @@ describe('attachCopyOnSelect', () => {
         expect(clipboard.writeText).toHaveBeenCalledWith('ls');
     });
 
-    it('ignores clipboard write failures', async () => {
-        const { clipboard, select } = setup();
+    it('shows a notice and clears the selection once the text is copied', async () => {
+        const { terminal, clipboard, notify, select, current } = setup();
+
+        select('npm run build');
+        await flush();
+
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledWith('Copied to clipboard');
+        expect(terminal.clearSelection).toHaveBeenCalledTimes(1);
+        expect(current()).toBe('');
+        // 清除選取觸發的 onSelectionChange 不會再複製一次
+        expect(clipboard.writeText).toHaveBeenCalledTimes(1);
+    });
+
+    it('only clears the selection it copied, not a newer one', async () => {
+        const { terminal, notify, select, current } = setup();
+
+        select('first');
+        select('second');
+        await flush();
+
+        expect(notify).toHaveBeenCalledTimes(2);
+        expect(terminal.clearSelection).toHaveBeenCalledTimes(1);
+        expect(current()).toBe('');
+    });
+
+    it('keeps the selection and says so when the clipboard write fails', async () => {
+        const { terminal, clipboard, notify, select, current } = setup();
         clipboard.writeText.mockRejectedValueOnce(new Error('denied'));
 
         expect(() => select('ls')).not.toThrow();
-        await new Promise(r => setTimeout(r, 0));
+        await flush();
+
+        expect(notify).toHaveBeenCalledWith('Could not copy to the clipboard.');
+        expect(terminal.clearSelection).not.toHaveBeenCalled();
+        expect(current()).toBe('ls');
+    });
+
+    it('does not notify when turned off', async () => {
+        const { options, notify, select } = setup();
+
+        options.enabled = false;
+        select('secret');
+        await flush();
+
+        expect(notify).not.toHaveBeenCalled();
     });
 
     it('returns the subscription so the listener can be removed', () => {

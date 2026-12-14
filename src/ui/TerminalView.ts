@@ -140,8 +140,9 @@ export class TerminalView extends ItemView {
         this.terminal.attachCustomKeyEventHandler(
             leaveComposingKeysToIme(createClipboardKeyHandler(this.terminal, platform, navigator.clipboard))
         );
-        // 選取即複製 (設定可關閉)；監聽器隨 terminal.dispose() 一起移除
-        attachCopyOnSelect(this.terminal, navigator.clipboard, () => this.settings.copyOnSelect);
+        // 選取即複製 (設定可關閉)，複製後短暫提示並取消反白；監聽器隨 terminal.dispose() 一起移除
+        attachCopyOnSelect(this.terminal, navigator.clipboard, () => this.settings.copyOnSelect,
+            (message) => new Notice(message, 1500));
 
         this.fitAddon = new FitAddon();
         this.terminal.loadAddon(this.fitAddon);
