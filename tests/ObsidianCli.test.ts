@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { detectObsidianCli, prependPath, CliHost } from '../src/services/ObsidianCli';
+import { detectObsidianCli, prependPath, withVaultEnv, CliHost } from '../src/services/ObsidianCli';
 
 function host(overrides: Partial<CliHost> & { files?: string[] }): CliHost {
     const files = new Set(overrides.files ?? []);
@@ -115,6 +115,23 @@ describe('prependPath', () => {
     it('should not modify the environment it was given', () => {
         const env = { PATH: '/usr/bin' };
         prependPath(env, '/usr/local/bin', 'darwin');
+        expect(env).toEqual({ PATH: '/usr/bin' });
+    });
+});
+
+describe('withVaultEnv', () => {
+    // 讓 agent 與使用者的腳本知道這個終端機屬於哪個 vault (例如 obsidian vault="$OBSIDIAN_VAULT" …)
+    it('adds the vault name and folder to the terminal environment', () => {
+        expect(withVaultEnv({ PATH: '/usr/bin' }, 'My Vault', '/Users/me/My Vault')).toEqual({
+            PATH: '/usr/bin',
+            OBSIDIAN_VAULT: 'My Vault',
+            OBSIDIAN_VAULT_PATH: '/Users/me/My Vault'
+        });
+    });
+
+    it('does not change the environment it was given', () => {
+        const env = { PATH: '/usr/bin' };
+        withVaultEnv(env, 'My Vault', '/vault');
         expect(env).toEqual({ PATH: '/usr/bin' });
     });
 });

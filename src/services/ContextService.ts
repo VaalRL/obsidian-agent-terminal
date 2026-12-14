@@ -182,37 +182,73 @@ You are a master of Obsidian-specific syntax.
     }
 
     /**
-     * Generates the obsidian-cli skill content: lets agents control the running Obsidian app
-     * through the official Obsidian CLI (Obsidian 1.12.4+)
+     * Generates the obsidian-cli skill content: lets agents read and change the vault and control the running
+     * Obsidian app through the official Obsidian CLI (Obsidian 1.12.4+).
+     * 只收錄已確認的指令與參數；vault= 只有放在第一個參數才有效 (放在指令後面會被忽略)。
      */
     static generateObsidianCliSkill(vaultName: string): string {
         const vault = vaultName.replace(/"/g, '\\"');
+        const ob = `obsidian vault="${vault}"`;
         return `---
 name: obsidian-cli
-description: Control the Obsidian app the user is looking at with the official Obsidian CLI - open today's daily note, switch between reading and editing view, or run any command palette command.
+description: Read, search and change notes and control the Obsidian app the user is looking at with the official Obsidian CLI - see the active note and selection, follow backlinks, set properties, open the daily note or run any command.
 ---
 
 # 🖥️ Obsidian CLI Skill
-Use the \`obsidian\` command to act on the Obsidian window of the vault **${vaultName}**. Obsidian must be running (it is, when you were started from Agent Terminal).
+Use the \`obsidian\` command to work with the vault **${vaultName}** through the running Obsidian app. Obsidian must be running (it is, when you were started from Agent Terminal).
+Prefer it to plain file tools when Obsidian should take part: moving or renaming notes (links are updated), properties, backlinks, tags, tasks, templates, or what the user has open.
 
 ## ✅ Before you start
-Check that the command exists: \`command -v obsidian\` (PowerShell: \`Get-Command obsidian\`, cmd: \`where obsidian\`).
+Check that the command exists: \`command -v obsidian\` (PowerShell: \`Get-Command obsidian\`, cmd: \`where obsidian\`). \`${ob} help\` lists every command.
 If it is missing, do not try to work around it. Tell the user to enable it in **Obsidian → Settings → General → Command line interface** (Obsidian 1.12.4 or later), then restart the terminal.
 
-## 📅 Open today's daily note
-\`\`\`
-obsidian daily vault="${vault}"
-\`\`\`
-This needs the core *Daily notes* plugin to be enabled.
+## 🧭 How to call it
+- Put \`vault="${vault}"\` **first**, right after \`obsidian\`: anywhere else it is ignored.
+- Parameters take a value with \`=\` (quote values with spaces); flags have no value, e.g. \`open\`, \`overwrite\`.
+- Target a note with \`file=<name>\` (resolved like a wikilink) or \`path=<folder/note.md>\` (exact path from the vault root). **Without either, the active note is used.**
+- Output options such as \`--json\` go last, after the command name. Many list commands also accept \`format=json\`, and \`total\` gives a count.
+- The CLI ends with exit status 0 even when a command fails: read its output before you report success.
 
-## 👁️ Switch the view mode of the active note
-- Toggle reading view ↔ editing view: \`obsidian command id=markdown:toggle-preview vault="${vault}"\`
-- Toggle Live Preview ↔ Source mode: \`obsidian command id=editor:toggle-source vault="${vault}"\`
+## 👀 What the user is looking at
+- Read the active note: \`${ob} read\`
+- Its path: \`${ob} eval code="app.workspace.getActiveFile()?.path"\`
+- The selected text: \`${ob} eval code="app.workspace.activeEditor?.editor?.getSelection()"\`
+Use \`eval\` only to read like this; use the commands below to change anything.
 
-## 🔍 Any other command
-- List command IDs: \`obsidian commands vault="${vault}"\` (narrow it down with \`filter=<prefix>\`, e.g. \`filter=daily\`)
-- Run one: \`obsidian command id=<command-id> vault="${vault}"\`
-If an ID above does not work in this vault, look it up with \`obsidian commands\` instead of guessing.
+## 🔍 Read and search
+- Read a note: \`${ob} read file="My Note"\`
+- Search the vault: \`${ob} search query="search term" limit=10\`
+- Notes that link to a note: \`${ob} backlinks file="My Note"\`
+- Tags by count: \`${ob} tags sort=count counts\`
+- Open tasks in today's daily note: \`${ob} tasks daily todo\`
+- Today's daily note: \`${ob} daily:read\`
+
+## ✏️ Change notes
+- Create: \`${ob} create name="New Note" content="# Hello"\` (\`template="Template"\` instead of \`content=\`; add \`open\` to show it to the user, \`newtab\` for a new tab)
+- Append: \`${ob} append file="My Note" content="New line"\`
+- Add to today's daily note: \`${ob} daily:append content="- [ ] New task"\`
+- Set a property: \`${ob} property:set name="status" value="done" file="My Note"\`
+- Rename: \`${ob} rename path="folder/note.md" name="New name"\`
+- Move: \`${ob} move path="folder/note.md" to="archive/"\`
+- Delete: \`${ob} delete path="folder/note.md"\` (moves it to the trash; never add \`permanent\` unless the user asks for it)
+
+Rename and move with these commands, not \`mv\` or other file tools, so Obsidian updates links to the note. If other notes link to it and automatic link updates are off, Obsidian asks the user in a dialog and the command waits for the answer.
+Add \`overwrite\` to \`create\` only when replacing an existing note is intended.
+
+## ⚠️ Pitfalls
+- In \`content=\`, every \`\\n\` becomes a newline and every \`\\t\` a tab, with no way to escape them, so text with backslashes (LaTeX, Windows paths) is corrupted. Write such content, or content longer than about 4 KB, to the note's file directly instead.
+- A dot in a name starts the extension: include it when a name contains a dot, e.g. \`name="Meeting 2026.11.06.md"\`.
+- Pass note text as quoted argument data, never as shell syntax.
+
+## 📅 Daily note and view modes
+- Open today's daily note: \`${ob} daily\` (needs the core *Daily notes* plugin)
+- Toggle reading view ↔ editing view: \`${ob} command id=markdown:toggle-preview\`
+- Toggle Live Preview ↔ Source mode: \`${ob} command id=editor:toggle-source\`
+
+## 🔧 Any other command
+- List command IDs: \`${ob} commands\` (narrow it down with \`filter=<prefix>\`, e.g. \`filter=daily\`)
+- Run one: \`${ob} command id=<command-id>\`
+If an ID above does not work in this vault, look it up with \`${ob} commands\` instead of guessing.
 
 ## 🧱 Sandboxes
 The CLI talks to the running Obsidian app. If your commands run in a sandbox (for example Codex CLI) and \`obsidian\` fails with a permission or connection error although it exists, ask the user to approve running it outside the sandbox instead of trying workarounds.

@@ -76,18 +76,59 @@ describe('ContextService', () => {
 
         describe('obsidian-cli skill', () => {
             const cli = skills['obsidian-cli'];
+            const run = (command: string) => `obsidian vault="My Vault" ${command}`;
+
+            // 官方 CLI 的 vault= 只有放在第一個參數才有效，放在指令後面會被忽略 (改用目前資料夾所在的 vault)
+            it('should name the vault as the first parameter so the right window responds', () => {
+                expect(cli).toContain(run('daily'));
+                expect(cli).not.toMatch(/obsidian (?!vault=)[a-z][\w:-]*[^\n`]*\svault=/);
+            });
 
             it('should open today\'s daily note with the official CLI', () => {
-                expect(cli).toContain('obsidian daily');
+                expect(cli).toContain(run('daily'));
             });
 
             it('should switch view modes through command IDs', () => {
-                expect(cli).toContain('obsidian command id=markdown:toggle-preview');
-                expect(cli).toContain('obsidian command id=editor:toggle-source');
+                expect(cli).toContain(run('command id=markdown:toggle-preview'));
+                expect(cli).toContain(run('command id=editor:toggle-source'));
             });
 
             it('should tell the agent to look up unknown command IDs instead of guessing', () => {
-                expect(cli).toContain('obsidian commands');
+                expect(cli).toContain(run('commands'));
+            });
+
+            it('should tell the agent how to see what the user is looking at (active note and selection)', () => {
+                expect(cli).toContain(run('read'));
+                expect(cli).toContain('app.workspace.getActiveFile()');
+                expect(cli).toContain('getSelection()');
+            });
+
+            it('should cover reading, searching and the link graph', () => {
+                for (const command of ['read file=', 'search query=', 'backlinks file=', 'tags ', 'tasks ', 'daily:read']) {
+                    expect(cli).toContain(run(command));
+                }
+            });
+
+            it('should cover writing notes through the CLI', () => {
+                for (const command of ['create name=', 'append file=', 'daily:append content=', 'property:set name=', 'rename path=', 'move path=']) {
+                    expect(cli).toContain(run(command));
+                }
+            });
+
+            it('should use rename and move instead of the file system, so links are updated', () => {
+                expect(cli).toMatch(/not .*`mv`/);
+                expect(cli).toMatch(/update(s)? (the )?links/);
+            });
+
+            it('should warn about the CLI pitfalls', () => {
+                // 失敗時也以 0 結束；content= 會轉換 \n、\t；檔名中的點會被當成副檔名
+                expect(cli).toMatch(/exit status 0/);
+                expect(cli).toMatch(/backslash/i);
+                expect(cli).toMatch(/dot/);
+            });
+
+            it('should keep eval read-only', () => {
+                expect(cli).toMatch(/eval[^\n]*only to read/i);
             });
 
             it('should tell the agent how to react when the CLI is missing', () => {
@@ -100,12 +141,9 @@ describe('ContextService', () => {
                 expect(cli).toMatch(/outside the sandbox/);
             });
 
-            it('should ask before destructive commands', () => {
+            it('should ask before destructive commands and never delete permanently on its own', () => {
                 expect(cli).toMatch(/[Aa]sk the user before/);
-            });
-
-            it('should name the vault so the right window responds', () => {
-                expect(cli).toContain('vault="My Vault"');
+                expect(cli).toMatch(/permanent/);
             });
         });
 

@@ -89,6 +89,14 @@ export function prependPath(env: NodeJS.ProcessEnv, dir: string, platform: strin
     return { ...env, [key]: current ? `${dir}${separator}${current}` : dir };
 }
 
+/**
+ * 在終端機的環境變數加上 vault 名稱與資料夾 (回傳新物件)：讓 agent 與使用者的腳本知道這個終端機屬於哪個 vault，
+ * 例如 obsidian vault="$OBSIDIAN_VAULT" …；終端機的工作目錄可能是 vault 裡的子資料夾或自訂路徑
+ */
+export function withVaultEnv(env: NodeJS.ProcessEnv, vaultName: string, vaultPath: string): NodeJS.ProcessEnv {
+    return { ...env, OBSIDIAN_VAULT: vaultName, OBSIDIAN_VAULT_PATH: vaultPath };
+}
+
 /** 以目前的 Obsidian 程序建立偵測環境 (appVersionOk 由呼叫端用 requireApiVersion(MIN_CLI_VERSION) 取得) */
 export function currentCliHost(appVersionOk: boolean): CliHost {
     return {

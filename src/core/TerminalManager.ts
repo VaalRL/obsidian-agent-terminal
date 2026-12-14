@@ -3,7 +3,7 @@ import { AgentTerminalSettings, CwdMode } from './settings';
 import { resolveDefaultQuickCommand, QuickCommandResult } from './QuickCommands';
 import { PathResolver } from '../services/PathResolver';
 import { EnvironmentService } from '../services/EnvironmentService';
-import { TerminalView, TERMINAL_VIEW_TYPE } from '../ui/TerminalView';
+import { TerminalView, TERMINAL_VIEW_TYPE, PasteResult } from '../ui/TerminalView';
 
 export class TerminalManager {
     private app: App;
@@ -77,6 +77,16 @@ export class TerminalManager {
         const view = TerminalManager.terminalViewOf(await this.activateTerminalView());
         if (!view) return 'unavailable';
         return (await view.sendText(text + '\r')) ? 'sent' : 'unavailable';
+    }
+
+    /**
+     * 開啟終端機並把文字貼到 agent 的提示列，不按 Enter (「Add … to terminal prompt」)。
+     * build 收到終端機目前的資料夾，用來產生相對路徑的引用；貼上走 xterm 的 bracketed paste，多行文字不會被當成送出。
+     */
+    async addToPrompt(build: (cwd: string) => string): Promise<PasteResult> {
+        const view = TerminalManager.terminalViewOf(await this.activateTerminalView());
+        if (!view) return 'unavailable';
+        return view.pasteText(build(view.currentCwd));
     }
 
     /** 執行按鈕的預設 quick command (Obsidian 指令「Run default button action」) */
