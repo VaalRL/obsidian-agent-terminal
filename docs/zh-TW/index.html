@@ -54,7 +54,7 @@
                     <p class="dim">Resuming session in ~/Notes…</p>
                     <p>&nbsp;</p>
                     <p><span class="dim">&gt;</span> 打開今天的日記，加上會議摘要</p>
-                    <p class="dim">● obsidian daily vault="Notes"</p>
+                    <p class="dim">● obsidian vault="Notes" daily</p>
                 </div>
             </div>
         </div>
@@ -132,12 +132,16 @@
         <div class="wrap two-col wide-right">
             <div>
                 <h2>讓 agent 操作 Obsidian</h2>
-                <p class="section-lead">在<em>設定 → 一般 → 命令列介面</em>開啟並註冊後，執行 <strong>Bootstrap AI core</strong>。內附的 <code>obsidian-cli</code> skill 會教每個 agent 怎麼使用，並要求刪除、覆寫等動作前先詢問你。</p>
+                <p class="section-lead">在<em>設定 → 一般 → 命令列介面</em>開啟並註冊後，執行 <strong>Bootstrap AI core</strong>。內附的 <code>obsidian-cli</code> skill 會教每個 agent 怎麼使用，並要求刪除、覆寫等動作前先詢問你。想讓 agent 看某篇筆記時，用 <em>Add current note to terminal prompt</em>，或對選取的文字按右鍵。</p>
             </div>
             <div class="table-scroll">
                 <table>
                     <thead><tr><th>請 agent…</th><th>它會執行</th></tr></thead>
                     <tbody>
+                        <tr><td>查看開著的筆記或選取的文字</td><td><code>obsidian read</code></td></tr>
+                        <tr><td>搜尋、查反向連結</td><td><code>obsidian search query=…</code>、<code>obsidian backlinks</code></td></tr>
+                        <tr><td>設定屬性</td><td><code>obsidian property:set name=… value=…</code></td></tr>
+                        <tr><td>改名或搬移，連結不會斷</td><td><code>obsidian rename</code>、<code>obsidian move</code></td></tr>
                         <tr><td>開啟今日筆記</td><td><code>obsidian daily</code></td></tr>
                         <tr><td>切換閱讀檢視</td><td><code>obsidian command id=markdown:toggle-preview</code></td></tr>
                         <tr><td>切換原始碼模式</td><td><code>obsidian command id=editor:toggle-source</code></td></tr>

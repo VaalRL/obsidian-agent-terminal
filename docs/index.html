@@ -54,7 +54,7 @@
                     <p class="dim">Resuming session in ~/Notes…</p>
                     <p>&nbsp;</p>
                     <p><span class="dim">&gt;</span> open today's daily note and add the meeting summary</p>
-                    <p class="dim">● obsidian daily vault="Notes"</p>
+                    <p class="dim">● obsidian vault="Notes" daily</p>
                 </div>
             </div>
         </div>
@@ -132,12 +132,16 @@
         <div class="wrap two-col wide-right">
             <div>
                 <h2>Let agents control Obsidian</h2>
-                <p class="section-lead">Turn on <em>Settings → General → Command line interface</em> and run <strong>Bootstrap AI core</strong>. The included <code>obsidian-cli</code> skill teaches every agent how to use it, and to ask before anything destructive.</p>
+                <p class="section-lead">Turn on <em>Settings → General → Command line interface</em> and run <strong>Bootstrap AI core</strong>. The included <code>obsidian-cli</code> skill teaches every agent how to use it, and to ask before anything destructive. To point an agent at a note, use <em>Add current note to terminal prompt</em>, or right-click a selection.</p>
             </div>
             <div class="table-scroll">
                 <table>
                     <thead><tr><th>Ask the agent to…</th><th>It runs</th></tr></thead>
                     <tbody>
+                        <tr><td>Look at the open note or your selection</td><td><code>obsidian read</code></td></tr>
+                        <tr><td>Search, follow backlinks</td><td><code>obsidian search query=…</code>, <code>obsidian backlinks</code></td></tr>
+                        <tr><td>Set a property</td><td><code>obsidian property:set name=… value=…</code></td></tr>
+                        <tr><td>Rename or move, keeping links</td><td><code>obsidian rename</code>, <code>obsidian move</code></td></tr>
                         <tr><td>Open today's daily note</td><td><code>obsidian daily</code></td></tr>
                         <tr><td>Toggle reading view</td><td><code>obsidian command id=markdown:toggle-preview</code></td></tr>
                         <tr><td>Toggle source mode</td><td><code>obsidian command id=editor:toggle-source</code></td></tr>

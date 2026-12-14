@@ -314,3 +314,34 @@ describe('TerminalManager.runInTerminal', () => {
         await expect(setup({ deferred: true }).runInTerminal('ls')).resolves.toBe('unavailable');
     });
 });
+
+describe('TerminalManager.addToPrompt', () => {
+    function setup(view: object) {
+        const app: any = {
+            vault: { adapter: new (FileSystemAdapter as any)(VAULT) },
+            workspace: { getActiveFile: vi.fn(), getLeavesOfType: vi.fn(() => [{ view }]), revealLeaf: vi.fn() }
+        };
+        return new TerminalManager(app, { ...DEFAULT_SETTINGS });
+    }
+
+    // 引用文字依終端機目前的資料夾產生，貼上但不送出 (使用者接著輸入問題)
+    it('builds the text from the terminal folder and pastes it without pressing Enter', async () => {
+        const view = asTerminalView({ ptyService: null, currentCwd: '/vault/Projects', pasteText: vi.fn(async () => 'sent') });
+        const build = vi.fn((cwd: string) => `@${cwd}/Plan.md `);
+
+        await expect(setup(view).addToPrompt(build)).resolves.toBe('sent');
+        expect(build).toHaveBeenCalledWith('/vault/Projects');
+        expect(view.pasteText).toHaveBeenCalledWith('@/vault/Projects/Plan.md ');
+    });
+
+    it('passes on why the text was not pasted (shell not ready, multi-line text without bracketed paste)', async () => {
+        for (const reason of ['unavailable', 'needs-bracketed-paste']) {
+            const view = asTerminalView({ ptyService: null, currentCwd: '/vault', pasteText: vi.fn(async () => reason) });
+            await expect(setup(view).addToPrompt(() => 'x')).resolves.toBe(reason);
+        }
+    });
+
+    it('reports unavailable when the leaf is not a terminal view', async () => {
+        await expect(setup({ deferred: true }).addToPrompt(() => 'x')).resolves.toBe('unavailable');
+    });
+});

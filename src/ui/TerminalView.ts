@@ -8,13 +8,16 @@ import { PathResolver } from '../services/PathResolver';
 import { ContextService } from '../services/ContextService';
 import { RuntimeResolver, NO_RUNTIME_MESSAGE } from '../services/RuntimeResolver';
 import { NativeInstaller } from '../services/NativeInstaller';
-import { detectObsidianCli, currentCliHost, prependPath, MIN_CLI_VERSION } from '../services/ObsidianCli';
+import { detectObsidianCli, currentCliHost, prependPath, withVaultEnv, MIN_CLI_VERSION } from '../services/ObsidianCli';
 import { ConfirmModal } from './ConfirmModal';
 import { createClipboardKeyHandler, attachCopyOnSelect } from './ClipboardShortcuts';
 import { attachImeTextareaReset, leaveComposingKeysToIme } from './ImeGuard';
 import { terminalThemeFrom } from './terminalTheme';
 
 export const TERMINAL_VIEW_TYPE = 'agent-terminal-view';
+
+/** pasteText 的結果：needs-bracketed-paste 表示多行文字因程式不支援 bracketed paste 而沒有貼上 */
+export type PasteResult = 'sent' | 'unavailable' | 'needs-bracketed-paste';
 
 export class TerminalView extends ItemView {
     private terminal!: Terminal;
@@ -201,6 +204,9 @@ export class TerminalView extends ItemView {
             if (cli.state === 'available' && !cli.onPath) {
                 runtime = { ...runtime, env: prependPath(runtime.env, cli.dir, process.platform) };
             }
+            // 讓 agent 與腳本知道這個終端機屬於哪個 vault (工作目錄可能是子資料夾或自訂路徑)
+            const vaultRoot = PathResolver.resolveCwd(this.app, { ...this.settings, cwdMode: CwdMode.VaultRoot });
+            runtime = { ...runtime, env: withVaultEnv(runtime.env, this.app.vault.getName(), vaultRoot) };
 
             this.ptyService = new PtyService(
                 this.settings.shellPath,
@@ -294,6 +300,20 @@ export class TerminalView extends ItemView {
         pty.write(text);
         this.terminal?.focus();
         return true;
+    }
+
+    /**
+     * 把文字貼進終端機 (等同使用者貼上，不按 Enter)。終端機剛開啟或已結束時先等 shell 就緒。
+     * 多行文字只在程式開啟 bracketed paste 時貼上 (agent 的提示列、bash、zsh 都會)：xterm 貼上時把換行轉成 Enter，
+     * 沒開啟的程式 (例如 cmd.exe) 會把每一行當成指令執行。
+     */
+    public async pasteText(text: string): Promise<PasteResult> {
+        const pty = await this.waitForPty();
+        if (!pty) return 'unavailable';
+        if (/[\r\n]/.test(text) && !this.terminal.modes.bracketedPasteMode) return 'needs-bracketed-paste';
+        this.terminal.paste(text);
+        this.terminal.focus();
+        return 'sent';
     }
 
     /** 等待 PTY 可用：已結束的 session 會先重啟；逾時 (例如使用者還沒回覆下載確認) 回傳 null */

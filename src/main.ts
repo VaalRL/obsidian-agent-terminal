@@ -1,5 +1,6 @@
 import { Notice, Plugin, TFile, FileSystemAdapter, requestUrl } from 'obsidian';
-import { AgentTerminalSettings, mergeSettings } from './core/settings';
+import { AgentTerminalSettings, CwdMode, mergeSettings } from './core/settings';
+import { formatNoteReference, selectionFromEditor, NoteSelection } from './core/NoteReference';
 import { AgentTerminalSettingTab } from './ui/SettingsTab';
 import { EnvironmentService } from './services/EnvironmentService';
 import { TerminalManager } from './core/TerminalManager';
@@ -89,13 +90,62 @@ export default class AgentTerminalPlugin extends Plugin {
             }
         });
 
+        // 把目前的筆記或選取範圍放進 agent 的提示列 (@路徑，不送出)，使用者接著輸入問題
+        this.addCommand({
+            id: 'add-note-to-terminal-prompt',
+            name: 'Add current note to terminal prompt',
+            checkCallback: (checking) => {
+                const file = this.app.workspace.getActiveFile();
+                if (!file) return false;
+                if (!checking) void this.addToTerminalPrompt(file);
+                return true;
+            }
+        });
+
+        this.addCommand({
+            id: 'add-selection-to-terminal-prompt',
+            name: 'Add selection to terminal prompt',
+            editorCheckCallback: (checking, editor, info) => {
+                const file = info.file;
+                if (!file || !editor.somethingSelected()) return false;
+                if (!checking) {
+                    void this.addToTerminalPrompt(file, selectionFromEditor(editor.getSelection(), editor.getCursor('from'), editor.getCursor('to')));
+                }
+                return true;
+            }
+        });
+
+        // 檔案總管等處的檔案右鍵選單
+        this.registerEvent(
+            this.app.workspace.on('file-menu', (menu, file) => {
+                if (!(file instanceof TFile)) return;
+                menu.addItem((item) => {
+                    item
+                        .setTitle('Add to terminal prompt')
+                        .setIcon('terminal')
+                        .onClick(() => { void this.addToTerminalPrompt(file); });
+                });
+            })
+        );
+
         // 註冊設定面板
         this.addSettingTab(new AgentTerminalSettingTab(this.app, this));
 
         // 註冊編輯器右鍵選單 (將選取文字傳送至 Terminal)
         this.registerEvent(
-            this.app.workspace.on('editor-menu', (menu, editor, view) => {
+            this.app.workspace.on('editor-menu', (menu, editor, info) => {
                 const selection = editor.getSelection();
+                const file = info.file;
+                if (selection && file) {
+                    menu.addItem((item) => {
+                        item
+                            .setTitle('Add to terminal prompt')
+                            .setIcon('message-square-plus')
+                            .onClick(() => {
+                                void this.addToTerminalPrompt(file, selectionFromEditor(selection, editor.getCursor('from'), editor.getCursor('to')));
+                            });
+                    });
+                }
                 if (selection) {
                     menu.addItem((item) => {
                         item
@@ -132,6 +182,20 @@ export default class AgentTerminalPlugin extends Plugin {
             if (view?.ptyService) {
                 view.ptyService.dispose();
             }
+        }
+    }
+
+    /** 把筆記 (或其中的選取範圍) 的引用貼到終端機的提示列；路徑相對於終端機目前的資料夾 */
+    private async addToTerminalPrompt(file: TFile, selection?: NoteSelection) {
+        const vaultRoot = PathResolver.resolveCwd(this.app, { ...this.settings, cwdMode: CwdMode.VaultRoot });
+        const filePath = path.join(vaultRoot, file.path);
+        const result = await this.terminalManager.addToPrompt(
+            (cwd) => formatNoteReference({ platform: process.platform, cwd, filePath, selection })
+        );
+        if (result === 'unavailable') {
+            new Notice('The terminal is not ready. Check the message in the terminal, then try again.');
+        } else if (result === 'needs-bracketed-paste') {
+            new Notice('The program in the terminal would run each line of the selection as a command. Start an agent first, then try again.');
         }
     }
 

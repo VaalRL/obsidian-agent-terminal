@@ -4,7 +4,8 @@ Run AI coding agents — **Claude Code, Codex CLI, opencode, Antigravity CLI** o
 
 - **One-click launch**: start an agent, continue the last session or skip permission prompts from a button, the command palette or a hotkey.
 - **One set of instructions for every agent**: write your vault rules once; Agent Terminal links them to `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and shares skills with each agent.
-- **Agents can drive Obsidian**: with the official Obsidian CLI, an agent can open today's daily note, switch view modes or run any command.
+- **Agents can work with Obsidian**: with the official Obsidian CLI, an agent can read the note you are looking at and your selection, search, follow backlinks, set properties, rename and move notes with their links updated, open today's daily note or run any command.
+- **Point the agent at a note**: add the current note or the selected lines to the agent's prompt from the command palette or a right-click.
 
 ![Opening the terminal from the ribbon and starting Claude Code from the bot menu](docs/assets/demo-quick-start.gif)
 
@@ -99,11 +100,15 @@ Every quick command is an Obsidian command named **Agent Terminal: Run quick com
 
 ## Let agents control Obsidian
 
-Agents can drive the Obsidian window through the **official Obsidian CLI**:
+Agents work with your vault through the **official Obsidian CLI** (shown here without the `vault="…"` argument that the skill puts first):
 
 | Ask the agent to… | It runs |
 | --- | --- |
-| Open today's daily note | `obsidian daily` |
+| Look at the note you have open, or your selection | `obsidian read`, or `obsidian eval` to read the active note's path and the selected text |
+| Search the vault, follow backlinks, list tags or open tasks | `obsidian search query=…`, `obsidian backlinks file=…`, `obsidian tags`, `obsidian tasks` |
+| Create a note, append to it or set a property | `obsidian create name=…`, `obsidian append file=…`, `obsidian property:set name=… value=…` |
+| Rename or move a note and keep links working | `obsidian rename …`, `obsidian move …` |
+| Open today's daily note or add to it | `obsidian daily`, `obsidian daily:append content=…` |
 | Toggle reading view ↔ editing view | `obsidian command id=markdown:toggle-preview` |
 | Toggle Live Preview ↔ Source mode | `obsidian command id=editor:toggle-source` |
 | Run any other command | `obsidian commands` to find its ID, then `obsidian command id=<id>` |
@@ -111,13 +116,23 @@ Agents can drive the Obsidian window through the **official Obsidian CLI**:
 **Set it up once:**
 
 1. Open *Settings → General*, turn on **Command line interface** and register it.
-2. Run **Bootstrap AI core**. Its `obsidian-cli` skill teaches the agents the commands above, including the `vault="…"` argument so the right vault responds, and tells them to ask before anything destructive.
+2. Run **Bootstrap AI core**. Its `obsidian-cli` skill teaches the agents the commands above and the CLI's pitfalls, puts the `vault="…"` argument first so the right vault responds, and tells them to ask before deleting, moving, renaming or overwriting notes. Run it again after updating Agent Terminal to get the latest skill.
 
 The plugin settings show whether the CLI is available (*Obsidian CLI for AI agents → Status*). When the CLI folder is not on Obsidian's own PATH yet (an app started from the Dock, or Windows before Obsidian is restarted), Agent Terminal adds it to the terminal's PATH, so restarting the terminal is enough.
 
 **Allow the commands without skipping every prompt:**
 
-- **Claude Code**: add `"Bash(obsidian daily*)"` and `"Bash(obsidian command *)"` to `permissions.allow` in `.claude/settings.json`.
+- **Claude Code**: add the read-only commands to `permissions.allow` in `.claude/settings.json`, with your vault's name (the skill always puts `vault="…"` first):
+
+  ```json
+  "Bash(obsidian vault=\"My Vault\" read*)",
+  "Bash(obsidian vault=\"My Vault\" search *)",
+  "Bash(obsidian vault=\"My Vault\" backlinks *)",
+  "Bash(obsidian vault=\"My Vault\" daily*)",
+  "Bash(obsidian vault=\"My Vault\" command *)"
+  ```
+
+  Rules written for earlier versions (`"Bash(obsidian daily*)"`) no longer match, because `vault="…"` now comes first.
 - **opencode**: add `"permission": { "bash": { "obsidian *": "allow" } }` to `opencode.json` in the vault.
 - **Codex CLI**: commands run in a sandbox, which can block the connection to Obsidian. Approve running `obsidian` outside the sandbox when Codex asks.
 
@@ -125,6 +140,7 @@ The plugin settings show whether the CLI is available (*Obsidian CLI for AI agen
 
 - **Shell**: pick any detected shell from a dropdown (Windows: PowerShell, Command Prompt, WSL, Git Bash; macOS and Linux: from `/etc/shells`) or enter a path.
 - **Starting folder**: the vault root, the current note's folder, or a custom path (with folder suggestions and a folder browser).
+- **Vault variables**: the terminal sets `OBSIDIAN_VAULT` (the vault's name) and `OBSIDIAN_VAULT_PATH` (its folder) for agents and your own scripts, for example `obsidian vault="$OBSIDIAN_VAULT" daily`.
 - **Auto-sync** (optional): follow the current note's folder when you switch notes. This happens only while the shell is waiting for a command, so it never types into a running agent or editor (macOS and Linux).
 - **Copy and paste**:
 
@@ -135,6 +151,8 @@ The plugin settings show whether the CLI is available (*Obsidian CLI for AI agen
   | **macOS** | `Cmd+C` | `Cmd+V` |
 
   Without a selection, `Ctrl+C` interrupts the running command as usual. On Linux, `Ctrl+V` keeps its terminal meaning (for example block selection in vim).
+
+  **Add to terminal prompt**: *Add current note to terminal prompt* and *Add selection to terminal prompt* (command palette, or right-click a note or a selection) put `@path/to/note.md` into the agent's prompt, with the selected lines and their text for a selection, without sending it, so you can type your question next. The path is relative to the terminal's folder. A multi-line selection is only added while the program in the terminal accepts multi-line pastes (agents, bash and zsh do), so a shell such as Command Prompt never runs it line by line.
 
   **Copy on select** (on by default, *Settings → Copy on select*): selecting text with the mouse (drag, double-click a word, triple-click a line) copies it right away, for example in Antigravity CLI or the shell. Programs that capture the mouse, such as Claude Code, handle selection and copying themselves.
 
